@@ -432,8 +432,8 @@ export default function AdminDashboardPage() {
                     </td>
                     <td>
                       {item.uid === user?.uid ||
-                      (item.email && user?.email && item.email.toLowerCase() === user.email.toLowerCase()) ||
-                      (item.email && item.email.toLowerCase() === 'krishnaprasath720@gmail.com') ? (
+                        (item.email && user?.email && item.email.toLowerCase() === user.email.toLowerCase()) ||
+                        (item.email && item.email.toLowerCase() === 'krishnaprasath720@gmail.com') ? (
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontStyle: 'italic' }}>
                           Self Account
                         </span>
@@ -461,8 +461,8 @@ export default function AdminDashboardPage() {
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       {item.uid === user?.uid ||
-                      (item.email && user?.email && item.email.toLowerCase() === user.email.toLowerCase()) ||
-                      (item.email && item.email.toLowerCase() === 'krishnaprasath720@gmail.com') ? (
+                        (item.email && user?.email && item.email.toLowerCase() === user.email.toLowerCase()) ||
+                        (item.email && item.email.toLowerCase() === 'krishnaprasath720@gmail.com') ? (
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontStyle: 'italic' }}>
                           Protected
                         </span>
@@ -500,9 +500,8 @@ export default function AdminDashboardPage() {
         <ConfirmDialog
           isOpen={Boolean(targetUser)}
           title={targetUser.accountStatus === 'active' ? 'Deactivate User Account' : 'Activate User Account'}
-          message={`Are you sure you want to ${
-            targetUser.accountStatus === 'active' ? 'deactivate' : 'reactivate'
-          } the account for ${targetUser.fullName} (${targetUser.email || targetUser.phone || targetUser.uid})? Deactivated users are blocked from logging in.`}
+          message={`Are you sure you want to ${targetUser.accountStatus === 'active' ? 'deactivate' : 'reactivate'
+            } the account for ${targetUser.fullName} (${targetUser.email || targetUser.phone || targetUser.uid})? Deactivated users are blocked from logging in.`}
           confirmLabel={targetUser.accountStatus === 'active' ? 'Confirm Deactivation' : 'Confirm Activation'}
           isDestructive={targetUser.accountStatus === 'active'}
           onConfirm={() => handleStatusChange(targetUser)}

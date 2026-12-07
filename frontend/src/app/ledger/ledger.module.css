@@ -15,38 +15,56 @@
   .pageWrapper {
     padding: 0 0 12px 0;
   }
+
   .tableHeader {
-    grid-template-columns: 58% 21% 21% !important;
+    grid-template-columns: 48% 26% 26% !important;
   }
+
   .tableRow {
-    grid-template-columns: 58% 21% 21% !important;
+    grid-template-columns: 48% 26% 26% !important;
   }
+
   .tableTotalRow {
-    grid-template-columns: 58% 21% 21% !important;
+    grid-template-columns: 48% 26% 26% !important;
   }
+
   .tableHeaderCol {
-    padding: 9px 6px;
-    font-size: 13px;
-  }
-  .detailsHeaderCol {
-    padding: 7px 6px;
-    gap: 4px;
-  }
-  .detailsTitle {
-    font-size: 13px;
-  }
-  .detailsFilterBtn {
-    padding: 4px 7px;
+    padding: 8px 4px;
     font-size: 11.5px;
+  }
+
+  .tableHeaderColBorder {
+    padding: 6px 2px;
+  }
+
+  .detailsHeaderCol {
+    padding: 6px 4px;
     gap: 4px;
+  }
+
+  .detailsTitle {
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+    flex-shrink: 0;
+  }
+
+  .detailsFilterBtn {
+    padding: 3px 6px;
+    font-size: 11px;
+    gap: 3px;
     border-radius: 6px;
   }
+
   .detailsCol {
     padding: 10px 6px;
   }
+
   .amountCol {
     padding: 10px 4px;
   }
+
   .incomeAmount,
   .expenseAmount {
     font-size: 14.5px;
@@ -69,6 +87,7 @@
     width: 100%;
     justify-content: flex-start;
   }
+
   .filterBox {
     width: 240px;
     min-width: 200px;
@@ -208,6 +227,7 @@
 }
 
 @media (min-width: 768px) {
+
   .summaryIncome,
   .summaryExpense,
   .summaryBalance {
@@ -229,7 +249,7 @@
 
 .tableHeader {
   display: grid;
-  grid-template-columns: 56% 22% 22%;
+  grid-template-columns: 48% 26% 26%;
   background: #f1f5f9;
   border-bottom: 1.5px solid #e2e8f0;
   width: 100%;
@@ -466,16 +486,48 @@
   justify-content: center;
   flex-direction: column;
   align-items: center;
-  gap: 0;
-  line-height: 1.25;
+  gap: 2px;
+  line-height: 1.2;
   text-align: center;
   white-space: nowrap;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.tableHeaderColBorder>span {
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: block;
+  text-align: center;
+  width: 100%;
+}
+
+.tableHeaderColBorder>span:first-child {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.tableHeaderColBorder>span:last-child {
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+}
+
+@media (min-width: 768px) {
+  .tableHeaderColBorder>span:first-child {
+    font-size: 15px;
+  }
+
+  .tableHeaderColBorder>span:last-child {
+    font-size: 13.5px;
+  }
 }
 
 /* 4. Table Rows */
 .tableRow {
   display: grid;
-  grid-template-columns: 56% 22% 22%;
+  grid-template-columns: 48% 26% 26%;
   border-bottom: 1px solid #e2e8f0;
   transition: background 0.15s ease;
   width: 100%;
@@ -609,6 +661,7 @@
 }
 
 @media (min-width: 768px) {
+
   .incomeAmount,
   .expenseAmount {
     font-size: 18px;
@@ -624,7 +677,7 @@
 /* 5. Total Row */
 .tableTotalRow {
   display: grid;
-  grid-template-columns: 56% 22% 22%;
+  grid-template-columns: 48% 26% 26%;
   background: #f1f5f9;
   border-top: 1.5px solid #e2e8f0;
   width: 100%;
@@ -675,6 +728,7 @@
 }
 
 @media (min-width: 768px) {
+
   .totalIncome,
   .totalExpense {
     padding: 16px 20px;
@@ -751,13 +805,25 @@
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes modalScale {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .modalHeader {

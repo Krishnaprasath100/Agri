@@ -146,15 +146,22 @@ export const GeminiAiChat: React.FC = () => {
   const [speechLang, setSpeechLang] = useState<'ta-IN' | 'en-IN'>('ta-IN');
   const recognitionRef = useRef<any>(null);
 
-  // Text to Speech (Voice Output)
+  // Text to Speech (Voice Output) — enabled by default; user can mute/turn off anytime
   const [speakingId, setSpeakingId] = useState<string | null>(null);
-  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [speechSynthesisAvailable, setSpeechSynthesisAvailable] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Initialize on mount
   useEffect(() => {
     setMounted(true);
+    setSpeechSynthesisAvailable(
+      typeof window !== 'undefined' &&
+        'speechSynthesis' in window &&
+        typeof window.speechSynthesis?.speak === 'function' &&
+        typeof SpeechSynthesisUtterance !== 'undefined'
+    );
     if (language === 'ta') {
       setSpeechLang('ta-IN');
     } else {
@@ -185,10 +192,14 @@ export const GeminiAiChat: React.FC = () => {
 
   // Speak message aloud
   const speakMessage = useCallback((id: string, text: string) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      alert('Speech Synthesis is not supported on this device/browser.');
-      return;
-    }
+    // Some embedded browsers (including some Android WebViews) expose neither
+    // part of the Web Speech synthesis API. Treat that as an unavailable
+    // optional feature instead of interrupting the chat with a browser alert.
+    if (
+      typeof window === 'undefined' ||
+      !('speechSynthesis' in window) ||
+      typeof SpeechSynthesisUtterance === 'undefined'
+    ) return;
 
     if (speakingId === id) {
       window.speechSynthesis.cancel();
@@ -230,7 +241,7 @@ export const GeminiAiChat: React.FC = () => {
 
   // Stop speaking
   const stopSpeaking = () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    if (typeof window !== 'undefined' && typeof window.speechSynthesis?.cancel === 'function') {
       window.speechSynthesis.cancel();
     }
     setSpeakingId(null);
@@ -238,68 +249,99 @@ export const GeminiAiChat: React.FC = () => {
 
 
 
-  // Voice Input (Speech Recognition)
-  const toggleVoiceInput = () => {
-    if (typeof window === 'undefined') return;
-
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    if (!SpeechRecognition) {
-      alert(
-        speechLang === 'ta-IN'
-          ? 'உங்கள் உலாவியில் (Browser) குரல் பதிவு வசதி ஆதரிக்கப்படவில்லை. Chrome அல்லது Edge உலாவியைப் பயன்படுத்தவும்.'
-          : 'Voice input is not supported in this browser. Please use Chrome, Edge, or Safari.'
-      );
-      return;
-    }
-
-    if (isListening) {
-      recognitionRef.current?.stop();
-      setIsListening(false);
-      return;
-    }
-
+  // Stop voice recognition cleanly
+  const stopVoiceInput = useCallback(() => {
     try {
-      const recognition = new SpeechRecognition();
-      recognitionRef.current = recognition;
-      recognition.lang = speechLang;
-      recognition.continuous = false;
-      recognition.interimResults = true;
-
-      recognition.onstart = () => {
-        setIsListening(true);
-      };
-
-      recognition.onresult = (event: any) => {
-        const transcript = Array.from(event.results)
-          .map((result: any) => result[0].transcript)
-          .join('');
-        setInputMessage(transcript);
-      };
-
-      recognition.onerror = (event: any) => {
-        console.warn('Speech recognition error:', event.error);
-        setIsListening(false);
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-
-      recognition.start();
-    } catch (err) {
-      console.error('Speech recognition exception:', err);
-      setIsListening(false);
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore if already stopped
     }
+    recognitionRef.current = null;
+    setIsListening(false);
+  }, []);
+
+  // Start voice recognition (silent=true avoids browser alerts during automatic start)
+  const startVoiceInput = useCallback(
+    (silent = false, langOverride?: 'ta-IN' | 'en-IN') => {
+      if (typeof window === 'undefined') return;
+
+      const SpeechRecognition =
+        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+      const activeLang = langOverride || speechLang;
+
+      if (!SpeechRecognition) {
+        if (!silent) {
+          alert(
+            activeLang === 'ta-IN'
+              ? 'உங்கள் உலாவியில் (Browser) குரல் பதிவு வசதி ஆதரிக்கப்படவில்லை. Chrome அல்லது Edge உலாவியைப் பயன்படுத்தவும்.'
+              : 'Voice input is not supported in this browser. Please use Chrome, Edge, or Safari.'
+          );
+        }
+        return;
+      }
+
+      stopVoiceInput();
+
+      try {
+        const recognition = new SpeechRecognition();
+        recognitionRef.current = recognition;
+        recognition.lang = activeLang;
+        recognition.continuous = false;
+        recognition.interimResults = true;
+
+        recognition.onstart = () => {
+          setIsListening(true);
+        };
+
+        recognition.onresult = (event: any) => {
+          const transcript = Array.from(event.results)
+            .map((result: any) => result[0].transcript)
+            .join('');
+          setInputMessage(transcript);
+        };
+
+        recognition.onerror = (event: any) => {
+          console.warn('Speech recognition error:', event.error);
+          setIsListening(false);
+        };
+
+        recognition.onend = () => {
+          setIsListening(false);
+        };
+
+        recognition.start();
+      } catch (err) {
+        console.error('Speech recognition exception:', err);
+        setIsListening(false);
+      }
+    },
+    [speechLang, stopVoiceInput]
+  );
+
+  // Stop mic cleanly on unmount
+  useEffect(() => {
+    return () => {
+      stopVoiceInput();
+    };
+  }, [stopVoiceInput]);
+
+  // Voice Input Toggle
+  const toggleVoiceInput = () => {
+    if (isListening) {
+      stopVoiceInput();
+      return;
+    }
+    startVoiceInput(false);
   };
 
   const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend || inputMessage).trim();
     if (!text || isLoading) return;
 
-    // Stop speaking any previous message
+    // Stop speaking & mic before sending
     stopSpeaking();
+    stopVoiceInput();
 
     const userMsg: ChatMessage = {
       id: Date.now().toString(),
@@ -502,12 +544,17 @@ export const GeminiAiChat: React.FC = () => {
               {/* Auto Speak Toggle */}
               <button
                 className={styles.actionButton}
+                disabled={!speechSynthesisAvailable}
                 onClick={() => {
                   setAutoSpeak(!autoSpeak);
                   if (autoSpeak) stopSpeaking();
                 }}
-                title={autoSpeak ? 'Auto-Voice Enabled' : 'Auto-Voice Disabled'}
-                aria-label="Toggle Auto Voice"
+                title={
+                  speechSynthesisAvailable
+                    ? autoSpeak ? 'Auto-Voice Enabled' : 'Auto-Voice Disabled'
+                    : 'Speech playback is not available in this browser'
+                }
+                aria-label={speechSynthesisAvailable ? 'Toggle Auto Voice' : 'Speech playback unavailable'}
                 style={{ color: autoSpeak ? '#2563eb' : '#64748b' }}
               >
                 {autoSpeak ? <Volume2 size={15} /> : <VolumeX size={15} />}
@@ -526,6 +573,7 @@ export const GeminiAiChat: React.FC = () => {
                 className={styles.actionButton}
                 onClick={() => {
                   stopSpeaking();
+                  stopVoiceInput();
                   setIsOpen(false);
                 }}
                 title="Close AI Assistant"
@@ -533,22 +581,6 @@ export const GeminiAiChat: React.FC = () => {
               >
                 <X size={17} />
               </button>
-            </div>
-          </div>
-
-          {/* Welcome Alert / Info Notice */}
-          <div className={styles.welcomeBanner}>
-            <Sparkles size={16} style={{ color: '#2563eb', flexShrink: 0, marginTop: 2 }} />
-            <div className={styles.welcomeText}>
-              {isTamilMode ? (
-                <>
-                  AgriTrack செயலியின் பட்டன்கள், வரவு-செலவு பதிவு அல்லது பயிர் சுழற்சி பற்றிய சந்தேகங்களை <strong>தமிழிலோ அல்லது வாய்ஸ் நோட்டிலோ</strong> கேட்கலாம்!
-                </>
-              ) : (
-                <>
-                  Ask any question about AgriTrack features, crop cycles, or the <strong>functions of every button</strong> in English or Tamil!
-                </>
-              )}
             </div>
           </div>
 
@@ -617,9 +649,12 @@ export const GeminiAiChat: React.FC = () => {
                             {/* Voice Speak Button for Response */}
                             <button
                               className={`${styles.speakButton} ${speakingId === msg.id ? styles.isSpeaking : ''}`}
+                              disabled={!speechSynthesisAvailable}
                               onClick={() => speakMessage(msg.id, msg.content)}
                               title={
-                                speakingId === msg.id
+                                !speechSynthesisAvailable
+                                  ? 'Speech playback is not available in this browser'
+                                  : speakingId === msg.id
                                   ? 'நிறுத்து (Stop Speech)'
                                   : 'குரலில் கேள் (Listen Aloud)'
                               }
@@ -760,14 +795,20 @@ export const GeminiAiChat: React.FC = () => {
             <div className={styles.voiceLangToggle}>
               <button
                 className={`${styles.langOption} ${speechLang === 'ta-IN' ? styles.active : ''}`}
-                onClick={() => setSpeechLang('ta-IN')}
+                onClick={() => {
+                  setSpeechLang('ta-IN');
+                  if (isListening) startVoiceInput(true, 'ta-IN');
+                }}
                 title="Speak in Tamil"
               >
                 🇮🇳 தமிழ்
               </button>
               <button
                 className={`${styles.langOption} ${speechLang === 'en-IN' ? styles.active : ''}`}
-                onClick={() => setSpeechLang('en-IN')}
+                onClick={() => {
+                  setSpeechLang('en-IN');
+                  if (isListening) startVoiceInput(true, 'en-IN');
+                }}
                 title="Speak in English"
               >
                 🌐 English

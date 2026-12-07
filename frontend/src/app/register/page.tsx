@@ -112,8 +112,7 @@ export default function RegisterPage() {
       );
 
       if (result.success) {
-        const loginIdentifier = phone || email;
-        window.location.href = `/login?registered=true&phone=${encodeURIComponent(loginIdentifier)}`;
+        window.location.href = '/login?registered=true';
         return;
       }
 

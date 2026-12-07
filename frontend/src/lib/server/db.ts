@@ -110,19 +110,6 @@ export async function ensureSchema(): Promise<void> {
       ALTER TABLE users ALTER COLUMN email DROP NOT NULL;
       CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone);
 
-      CREATE TABLE IF NOT EXISTS otp_verifications (
-        verification_id VARCHAR(64) PRIMARY KEY,
-        email VARCHAR(255) NOT NULL,
-        otp_hash VARCHAR(255) NOT NULL,
-        attempts INTEGER NOT NULL DEFAULT 0,
-        max_attempts INTEGER NOT NULL DEFAULT 5,
-        expires_at TIMESTAMPTZ NOT NULL,
-        verified BOOLEAN NOT NULL DEFAULT false,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-      );
-      CREATE INDEX IF NOT EXISTS idx_otp_verifications_email ON otp_verifications(LOWER(email));
-
       CREATE TABLE IF NOT EXISTS crop_cycles (
         crop_cycle_id VARCHAR(64) PRIMARY KEY,
         user_id VARCHAR(64) NOT NULL REFERENCES users(uid) ON DELETE CASCADE,

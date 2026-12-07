@@ -4,11 +4,21 @@ import { query, isPostgresConfigured } from '@/lib/server/db';
 import { generateId } from '@/lib/utils';
 import { UserProfile, UserRole } from '@/types';
 import { addStoredUser, findStoredUserByEmail } from '@/lib/server/serverStore';
-import { normalizePhone, verifyMobileOtp } from '@/lib/server/smsVerificationService';
+
+function normalizePhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.startsWith('91') && digits.length === 12) {
+    return `+${digits}`;
+  }
+  if (digits.length === 10) {
+    return `+91${digits}`;
+  }
+  return digits ? `+${digits}` : '';
+}
 
 export async function POST(req: NextRequest) {
   try {
-    const { fullName, email, password, farmName, location, phone, otp } = await req.json();
+    const { fullName, email, password, farmName, location, phone } = await req.json();
 
     if (!fullName || !fullName.trim()) {
       return NextResponse.json({ error: 'Full name is required' }, { status: 400 });
@@ -37,16 +47,6 @@ export async function POST(req: NextRequest) {
         { error: 'Please provide a valid email format or leave it blank.' },
         { status: 400 }
       );
-    }
-
-    if (otp && typeof otp === 'string' && otp.trim()) {
-      const otpCheck = await verifyMobileOtp(trimmedPhone, String(otp));
-      if (!otpCheck.success) {
-        return NextResponse.json(
-          { error: otpCheck.error || 'Mobile number OTP verification failed.' },
-          { status: 400 }
-        );
-      }
     }
 
     const uid = generateId('usr');
