@@ -54,6 +54,11 @@ export async function POST(req: NextRequest) {
           ]);
           updateStoredUser(userUid, { passwordHash: newHash });
           updated = true;
+        } else {
+          return NextResponse.json(
+            { error: 'No account found matching this email or mobile number.' },
+            { status: 404 }
+          );
         }
       } catch (dbErr: any) {
         console.warn('PostgreSQL forgot-password error, checking fallback:', dbErr.message);

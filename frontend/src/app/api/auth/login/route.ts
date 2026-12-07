@@ -61,14 +61,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Username/Email/Phone and password are required' }, { status: 400 });
     }
 
-    let normalizedIdentifier = rawIdentifier.toLowerCase();
-    if (normalizedIdentifier === 'admin') normalizedIdentifier = 'admin@agritrack.com';
-    if (normalizedIdentifier === 'farmer') normalizedIdentifier = 'farmer@agritrack.com';
-    if (normalizedIdentifier === 'farmer@agritrack.in') normalizedIdentifier = 'farmer@agritrack.com';
-    if (normalizedIdentifier === 'admin@agritrack.in') normalizedIdentifier = 'admin@agritrack.com';
-
+    const normalizedIdentifier = rawIdentifier.toLowerCase();
     const digits = rawIdentifier.replace(/\D/g, '');
-    const phoneWithPrefix = digits.length === 10 ? `+91${digits}` : `+${digits}`;
+    const tenDigits = digits.length >= 10 ? digits.slice(-10) : digits;
+    const phoneWithPrefix = tenDigits.length === 10 ? `+91${tenDigits}` : (digits ? `+${digits}` : '');
 
     if (isPostgresConfigured()) {
       try {
@@ -79,47 +75,50 @@ export async function POST(req: NextRequest) {
                   created_at, updated_at
            FROM users
            WHERE (email IS NOT NULL AND LOWER(TRIM(email)) = $1)
-              OR (phone IS NOT NULL AND (
-                   REPLACE(REPLACE(phone, ' ', ''), '-', '') = $2 OR
-                   phone = $3 OR
-                   phone = $4
+              OR (phone IS NOT NULL AND $2 <> '' AND (
+                   REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', '') = $2 OR
+                   (LENGTH($3) = 10 AND RIGHT(REGEXP_REPLACE(phone, '[^0-9]', '', 'g'), 10) = $3) OR
+                   phone = $4 OR
+                   phone = $5
                  ))
               OR (LOWER(TRIM(full_name)) = $1)`,
-          [normalizedIdentifier, digits, rawIdentifier, phoneWithPrefix]
+          [normalizedIdentifier, digits, tenDigits, rawIdentifier, phoneWithPrefix]
         );
 
-        if (result.rows.length > 0) {
-          const row = result.rows[0];
-
-          if (row.account_status === 'deactivated') {
-            return NextResponse.json(
-              { error: 'Account is deactivated. Contact an administrator.' },
-              { status: 403 }
-            );
-          }
-
-          const passwordValid = await verifyAndUpgradePassword(password, row.password_hash, row.uid);
-          if (!passwordValid) {
-            return NextResponse.json({ error: 'Invalid email/phone or password' }, { status: 401 });
-          }
-
-          const userProfile: UserProfile = {
-            uid: row.uid,
-            fullName: row.full_name,
-            email: row.email || undefined,
-            role: row.role,
-            farmName: row.farm_name,
-            location: row.location,
-            phone: row.phone,
-            accountStatus: row.account_status,
-            phoneVerified: Boolean(row.phone_verified),
-            emailVerified: Boolean(row.email_verified),
-            createdAt: row.created_at,
-            updatedAt: row.updated_at,
-          };
-
-          return NextResponse.json({ success: true, user: userProfile });
+        if (result.rows.length === 0) {
+          return NextResponse.json({ error: 'Invalid email/phone or password' }, { status: 401 });
         }
+
+        const row = result.rows[0];
+
+        if (row.account_status === 'deactivated') {
+          return NextResponse.json(
+            { error: 'Account is deactivated. Contact an administrator.' },
+            { status: 403 }
+          );
+        }
+
+        const passwordValid = await verifyAndUpgradePassword(password, row.password_hash, row.uid);
+        if (!passwordValid) {
+          return NextResponse.json({ error: 'Invalid email/phone or password' }, { status: 401 });
+        }
+
+        const userProfile: UserProfile = {
+          uid: row.uid,
+          fullName: row.full_name,
+          email: row.email || undefined,
+          role: row.role,
+          farmName: row.farm_name,
+          location: row.location,
+          phone: row.phone,
+          accountStatus: row.account_status,
+          phoneVerified: Boolean(row.phone_verified),
+          emailVerified: Boolean(row.email_verified),
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
+        };
+
+        return NextResponse.json({ success: true, user: userProfile });
       } catch (dbErr: any) {
         console.warn('PostgreSQL login error, falling back to server store:', dbErr.message);
       }

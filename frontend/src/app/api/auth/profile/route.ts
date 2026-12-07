@@ -38,6 +38,13 @@ export async function PUT(req: NextRequest) {
 
         if (result.rows.length > 0) {
           const row = result.rows[0];
+          updateStoredUser(uid, {
+            fullName: row.full_name,
+            email: row.email || undefined,
+            farmName: row.farm_name,
+            location: row.location,
+            phone: row.phone,
+          });
           return NextResponse.json({
             success: true,
             user: {
